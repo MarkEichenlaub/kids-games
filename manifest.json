@@ -1,6 +1,13 @@
 {
   "games": [
     {
+      "id": "critter-cards",
+      "title": "Critter Cards",
+      "description": "Learn a creature battle card game by playing it. A coach tells you what you can do, and you can hover over anything to see what it is. Play the computer or each other, and turn on more rules as you learn.",
+      "preview": "previews/critter-cards.svg",
+      "file": "games/critter-cards/index.html"
+    },
+    {
       "id": "new-house",
       "title": "Our New House",
       "description": "Explore our new house! Pick a costume, find every room, decorate the bedrooms, and help Mama and Baba with moving-day jobs.",

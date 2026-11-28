@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 180" width="280" height="180">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="70%"><stop offset="0%" stop-color="#3f8a5a"/><stop offset="100%" stop-color="#2c5e3f"/></radialGradient>
+    <linearGradient id="fire" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffb199"/><stop offset="100%" stop-color="#ff7043"/></linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a7d3ff"/><stop offset="100%" stop-color="#4f9bea"/></linearGradient>
+  </defs>
+  <rect width="280" height="180" fill="url(#bg)"/>
+  <g transform="rotate(-10 80 95)">
+    <rect x="40" y="30" width="80" height="112" rx="7" fill="#fde3d8" stroke="#f3c623" stroke-width="4"/>
+    <text x="46" y="46" font-family="Segoe UI, sans-serif" font-size="10" font-weight="800">Emberpup</text>
+    <text x="112" y="46" font-family="Segoe UI, sans-serif" font-size="9" font-weight="900" fill="#c62828" text-anchor="end">70</text>
+    <rect x="46" y="52" width="68" height="40" rx="3" fill="url(#fire)"/>
+    <text x="80" y="82" font-size="26" text-anchor="middle">🐕</text>
+    <text x="48" y="108" font-family="Segoe UI, sans-serif" font-size="8" font-weight="700">🔥⭐ Flame Fang  30</text>
+  </g>
+  <g transform="rotate(10 200 95)">
+    <rect x="160" y="30" width="80" height="112" rx="7" fill="#d9ebfd" stroke="#f3c623" stroke-width="4"/>
+    <text x="166" y="46" font-family="Segoe UI, sans-serif" font-size="10" font-weight="800">Splashling</text>
+    <rect x="166" y="52" width="68" height="40" rx="3" fill="url(#water)"/>
+    <text x="200" y="82" font-size="26" text-anchor="middle">🐟</text>
+    <text x="168" y="108" font-family="Segoe UI, sans-serif" font-size="8" font-weight="700">💧⭐ Water Gun  30</text>
+  </g>
+  <circle cx="140" cy="90" r="20" fill="#d32f2f" stroke="#fff" stroke-width="3"/>
+  <text x="140" y="96" font-family="Segoe UI, sans-serif" font-size="16" font-weight="900" fill="#fff" text-anchor="middle">VS</text>
+  <text x="140" y="168" font-family="Segoe UI, sans-serif" font-size="16" font-weight="800" fill="#fff" text-anchor="middle">🌟 Critter Cards</text>
+</svg>
