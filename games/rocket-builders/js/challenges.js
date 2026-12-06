@@ -416,11 +416,19 @@ G.ch = (function () {
         el.style.left = x + 'px'; el.style.top = y + 'px';
         area.appendChild(el);
         let ox, oy;
+        // a piece can never leave the play area, so it can't get lost off screen
+        const keepIn = () => {
+          const ar = area.getBoundingClientRect();
+          x = Math.max(0, Math.min(x, ar.width - ps)); y = Math.max(0, Math.min(y, ar.height - ps));
+          el.style.left = x + 'px'; el.style.top = y + 'px';
+        };
+        const onResize = () => { if (!el.isConnected) return window.removeEventListener('resize', onResize); if (!el.classList.contains('placed')) keepIn(); };
+        window.addEventListener('resize', onResize);
         G.draggable(el, {
           onStart: e => { if (el.classList.contains('placed')) return false; const pr = el.getBoundingClientRect(); ox = e.clientX - pr.left; oy = e.clientY - pr.top; el.style.zIndex = 10; G.sfx.tap(); },
-          onMove: e => { const ar = area.getBoundingClientRect(); x = e.clientX - ar.left - ox; y = e.clientY - ar.top - oy; el.style.left = x + 'px'; el.style.top = y + 'px'; },
+          onMove: e => { const ar = area.getBoundingClientRect(); x = e.clientX - ar.left - ox; y = e.clientY - ar.top - oy; keepIn(); },
           onEnd: () => {
-            el.style.zIndex = 1;
+            el.style.zIndex = 1; keepIn();
             const tx = bx + i * ps, ty = by + j * ps;
             if (Math.hypot(x - tx, y - ty) < ps * 0.4) {
               el.style.left = tx + 'px'; el.style.top = ty + 'px'; el.classList.add('placed'); G.sfx.snap(); placed++;
