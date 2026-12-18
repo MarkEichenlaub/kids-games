@@ -22,7 +22,7 @@ G.screens.space = {
     const maxR = W.tiers[power];
     const earth = W.byId.earth;
     const ship = { x: earth.x + 220, y: earth.y - 200, vx: 0, vy: 0, a: 0, thrust: 0 };
-    if (arg.at && W.byId[arg.at]) { const pl = W.byId[arg.at]; W.update(performance.now() / 1000); const ang = Math.atan2(pl.y - earth.y, pl.x - earth.x) + Math.PI; ship.x = pl.x + Math.cos(ang) * (pl.r + 200); ship.y = pl.y + Math.sin(ang) * (pl.r + 200); ship.a = ang + Math.PI / 2; }
+    if (arg.at && W.byId[arg.at]) { const pl = W.byId[arg.at]; W.update(performance.now() / 1000); const c = pl.orbit ? W.byId[pl.orbit.around] : null; const ang = c ? Math.atan2(pl.y - c.y, pl.x - c.x) : Math.atan2(pl.y - earth.y, pl.x - earth.x) + Math.PI; ship.x = pl.x + Math.cos(ang) * (pl.r + 200); ship.y = pl.y + Math.sin(ang) * (pl.r + 200); ship.a = ang + Math.PI / 2; }
     if (arg.warpTo) { const pl = W.byId[arg.warpTo]; W.update(performance.now() / 1000); ship.x = pl.x - pl.r - 220; ship.y = pl.y; }
     const cam = { x: ship.x, y: ship.y };
     S.ship = ship;
@@ -77,7 +77,7 @@ G.screens.space = {
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     const setAutopilot = (pl) => {
       if (pl.tier > power) { G.beep(`${pl.name} is too far for our engine! Build a stronger engine at the Engine Lab.`); G.sfx.oops(); return; }
-      autopilot = pl; G.sfx.boop(); G.beep(`Autopilot on! Flying to ${pl.name}!`);
+      autopilot = pl; wanted = pl; G.sfx.boop(); G.beep(`Autopilot on! Flying to ${pl.name}!`);
     };
     const doBoost = () => { if (power >= 3 && boostCd <= 0) { boostT = 1.2; boostCd = 3; G.sfx.whoosh(); } };
     root.querySelector('#sp-map').onclick = () => { G.sfx.tap(); openMap(); };
@@ -89,7 +89,7 @@ G.screens.space = {
     }
 
     // ---------- landing button ----------
-    let landBtn = null, near = null;
+    let landBtn = null, near = null, ride = null, wanted = null; // wanted: the place you last tapped to fly to
     const showLand = (pl) => {
       if (near === pl) return;
       near = pl;
@@ -129,7 +129,7 @@ G.screens.space = {
     let flash = 0;
     const warpTo = (pl) => {
       G.sfx.warp(); flash = 1;
-      setTimeout(() => { ship.x = pl.x - pl.r - 200; ship.y = pl.y + 40; ship.vx = ship.vy = 0; cam.x = ship.x; cam.y = ship.y; G.beep(`Zoom! We warped to ${pl.name}!`); }, 250);
+      setTimeout(() => { wanted = pl; ship.x = pl.x - pl.r - 150; ship.y = pl.y + 40; ship.vx = ship.vy = 0; cam.x = ship.x; cam.y = ship.y; G.beep(`Zoom! We warped to ${pl.name}!`); }, 250);
     };
 
     // ---------- greetings ----------
@@ -193,6 +193,8 @@ G.screens.space = {
       // the rocket turns to point the way its main engine is pushing
       if (mode === 'main') { const target = Math.atan2(Ax, -Ay); let da = target - ship.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; ship.a += da * Math.min(1, dt * 8); }
       ship.x += ship.vx * dt; ship.y += ship.vy * dt;
+      // parked next to something that orbits (the Space Station, the Moon): ride along with it, so it doesn't fly off while you reach for the button
+      if (near && near.orbit && !(ax || ay) && !autopilot) { if (ride && ride.pl === near) { ship.x += near.x - ride.x; ship.y += near.y - ride.y; } ride = { pl: near, x: near.x, y: near.y }; } else ride = null;
 
       // edge of range
       const de = Math.hypot(ship.x - earth.x, ship.y - earth.y);
@@ -262,6 +264,10 @@ G.screens.space = {
         if (d < 700 && !greeted[pl.id] && pl.tier <= power) { greeted[pl.id] = 1; G.beep(p.visited[pl.id] ? `We're back at ${pl.name}!` : (pl.hello || `That's ${pl.name}!`), { queue: true }); }
         if (d < cd) { cd = d; closest = pl; }
       });
+      // keep the current place while still close, so the button doesn't flip between Earth and the orbiting station
+      // the place you tapped wins when you're there (the Space Station sits so close to Earth that Earth is usually nearer)
+      if (wanted) { const wd = Math.hypot(wanted.x - ship.x, wanted.y - ship.y) - wanted.r; if (wd < 190) { closest = wanted; cd = wd; } else if (wd > 700) wanted = null; }
+      if (near && closest !== near && closest !== wanted) { const nd = Math.hypot(near.x - ship.x, near.y - ship.y) - near.r; if (nd < 260 && cd > nd - 40) { closest = near; cd = Math.min(nd, 189); } }
       showLand(closest && cd < 190 && closest.tier <= power ? closest : null);
       // aliens
       aliens.forEach(a => {

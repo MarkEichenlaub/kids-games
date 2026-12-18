@@ -333,6 +333,7 @@ G.physics = {
   },
   // weightless drifting: constant velocity and constant spin, bouncing off the walls
   drift(el, opts = {}) {
+    if (!el.parentElement) return { push() {}, stop() {} };
     const par = el.parentElement.closest('.visit') || el.parentElement;
     let x = el.offsetLeft, y = el.offsetTop;
     const a = Math.random() * Math.PI * 2, sp = opts.speed || 60;
@@ -472,10 +473,9 @@ G.visitExtras = (function () {
     for (let i = 0; i < n; i++) {
       const e = Array.isArray(act.emoji) ? act.emoji[i % act.emoji.length] : act.emoji;
       const el = G.html(`<div class="tap-target" style="left:${10 + Math.random() * 75}%;top:${34 + Math.random() * 40}%;animation-delay:${i * 0.08}s">${e}</div>`);
-      if (act.float) G.physics.drift(el);
       el.onclick = () => {
         if (el.classList.contains('got')) return;
-        el.classList.add('got'); got++;
+        el.classList.add('got'); el.style.animation = ''; got++;
         if (act.music) [523, 587, 659, 784, 880].slice(0, 3).forEach((f, k) => setTimeout(() => G.sfx.count(f / 30 - 10), k * 90));
         else G.sfx.chime();
         if (act.photo) { const fl = G.html('<div style="position:absolute;inset:0;background:#fff;z-index:95;transition:opacity .4s"></div>'); root.appendChild(fl); requestAnimationFrame(() => fl.style.opacity = 0); setTimeout(() => fl.remove(), 450); }
@@ -484,6 +484,7 @@ G.visitExtras = (function () {
         if (got === n) setTimeout(() => G.beep(`${n}! You got them all!`).then(() => resolve()), 500);
       };
       play.appendChild(el);
+      if (act.float) G.physics.drift(el);
     }
   });
 
@@ -676,7 +677,8 @@ G.visitExtras = (function () {
     const act = pl.activity || {};
     const fn = X[act.type];
     if (!fn) return Promise.resolve();
-    return fn(root, act, S);
+    // a mission that breaks must not leave the Mission button stuck
+    return Promise.resolve().then(() => fn(root, act, S)).catch(e => console.error('mission failed', e));
   };
   return X;
 })();
