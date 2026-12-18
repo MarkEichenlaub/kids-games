@@ -114,7 +114,14 @@
       checkout: 'Beep! You checked out a book. Bring it back in three weeks.', checkoutFirst: 'Read a book first. Then bring it here to check it out.',
       puppets: 'Puppet show! Roar, says the dragon. Hello, says the princess.',
       library: 'This is the library. It is a short walk from our house. Tap the doors to go inside!',
-      libraryIn: 'Pick a book, and I will read it to you! Tap the arrow to turn the page.', libraryDone: 'What great books! You can borrow books here with a library card.',
+      libraryIn: 'Pick a book, and I will read it to you! The big bookcase has all of your own books.', libraryDone: 'What great books! You can borrow books here with a library card.',
+    },
+    // Mira & Maia's Books, the big bookcase at the library (bookshelf.js)
+    shelf: {
+      open: 'Here are all of your books! Pick a shelf.', again: "{name}'s books to read again",
+      read: 'Have fun reading! Come back to the library when you are done.',
+      none: 'No books with that name. Try another word!',
+      locked: 'These books need the family key. Ask Mama or Baba!',
     },
     // the big dollhouse in the play corner, with the Moana friends
     doll: {

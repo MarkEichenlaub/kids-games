@@ -1700,9 +1700,9 @@
   "say": "Pick a book, and I will read it to you!"
  },
  {
-  "hash": "1vozeau",
-  "text": "Tap the arrow to turn the page.",
-  "say": "Tap the arrow to turn the page."
+  "hash": "1nqivs2",
+  "text": "The big bookcase has all of your own books.",
+  "say": "The big bookcase has all of your own books."
  },
  {
   "hash": "j2cot8",
@@ -1713,6 +1713,56 @@
   "hash": "1xfcfkz",
   "text": "You can borrow books here with a library card.",
   "say": "You can borrow books here with a library card."
+ },
+ {
+  "hash": "10n4658",
+  "text": "Here are all of your books!",
+  "say": "Here are all of your books!"
+ },
+ {
+  "hash": "1k8pha7",
+  "text": "Pick a shelf.",
+  "say": "Pick a shelf."
+ },
+ {
+  "hash": "9c5cix",
+  "text": "Mira's books to read again",
+  "say": "Meera's books to read again"
+ },
+ {
+  "hash": "1i199za",
+  "text": "Maia's books to read again",
+  "say": "Maia's books to read again"
+ },
+ {
+  "hash": "arzrhm",
+  "text": "Have fun reading!",
+  "say": "Have fun reading!"
+ },
+ {
+  "hash": "1e8ondm",
+  "text": "Come back to the library when you are done.",
+  "say": "Come back to the library when you are done."
+ },
+ {
+  "hash": "1oxnqnc",
+  "text": "No books with that name.",
+  "say": "No books with that name."
+ },
+ {
+  "hash": "29vmu3",
+  "text": "Try another word!",
+  "say": "Try another word!"
+ },
+ {
+  "hash": "17r6tk8",
+  "text": "These books need the family key.",
+  "say": "These books need the family key."
+ },
+ {
+  "hash": "liqd0t",
+  "text": "Ask Mama or Baba!",
+  "say": "Ask Mama or Baba!"
  },
  {
   "hash": "1hhtshg",

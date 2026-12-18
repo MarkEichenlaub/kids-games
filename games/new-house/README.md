@@ -61,3 +61,9 @@ three.js in `vendor/`, MIT license).
 - The books at the library (eight) and in the classroom's book corner (two) are real picture
   books: each opens full screen and Beep reads every page aloud. The words live in `js/lines.js`
   (`books`) so they get recorded with the rest of Beep's voice; the pictures are in `js/town.js`.
+- The big bookcase at the back of the library ("Mira & Maia's Books") holds every book on the
+  kids-books reader site: shelves for our own books, TV shows (Bluey, Sofia the First, ...),
+  movies, fact books and story sheets, each kid's "read again" row, and a search box. Tapping a
+  book shows it big and reads its name; "Read it!" opens it in the kids-books reader in a new tab.
+  The list and covers are sealed with the family key in `data/books.bin`; after adding books to
+  kids-books, run `python tools/build_books.py` and push.

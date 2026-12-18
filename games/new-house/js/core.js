@@ -361,6 +361,15 @@ window.G = (function () {
       return !!probe;
     } catch (e) { cryptoKey = null; return false; }
   };
+  // any other sealed file (data/books.bin: Mira & Maia's Books), opened with the same key; null without it
+  G.unseal = async path => {
+    if (!cryptoKey) await G.photosReady();
+    if (!cryptoKey) return null;
+    try {
+      const buf = await fetch(path).then(r => r.arrayBuffer());
+      return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, cryptoKey, buf.slice(12))));
+    } catch (e) { return null; }
+  };
   G.hasPhotos = () => !!(cryptoKey && photoIndex);
   G.photosFor = room => (G.hasPhotos() && photoIndex.rooms[room]) || [];
   G.photo = async id => {

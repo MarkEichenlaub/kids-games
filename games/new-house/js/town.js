@@ -360,7 +360,8 @@
       const books = G.shuffle(LIB_BOOKS.slice());
       const svg2 = frame('library', 'library in', `<rect width="1600" height="900" fill="#f4ead6"/><rect y="640" width="1600" height="260" fill="#3a6fb0"/>${Array.from({ length: 20 }, (_, i) => `<rect x="${i * 80}" y="640" width="80" height="260" fill="${['#ff8fb8', '#ffd93d', '#4cd97b', '#4d8dff', '#9b6bff'][i % 5]}" opacity=".25"/>`).join('')}
         ${[0, 1].map(r => `<rect x="120" y="${160 + r * 220}" width="1360" height="24" fill="#c9a46a"/>`).join('')}<rect x="120" y="140" width="24" height="460" fill="#c9a46a"/><rect x="1456" y="140" width="24" height="460" fill="#c9a46a"/>
-        ${Array.from({ length: 2 }, (_, r) => Array.from({ length: 30 }, (_, i) => `<rect x="${160 + i * 43}" y="${40 + r * 220 + (i % 3) * 8}" width="36" height="${118 - (i % 3) * 8}" fill="${['#ff6f6f', '#ffb347', '#6fd97b', '#6fa8ff', '#b58cff', '#ff9cc7'][(i + r) % 6]}" stroke="#4a3f63" stroke-width="2"/>`).join('')).join('')}
+        <g class="bigcase" style="cursor:pointer">${Array.from({ length: 2 }, (_, r) => Array.from({ length: 30 }, (_, i) => `<rect x="${160 + i * 43}" y="${40 + r * 220 + (i % 3) * 8}" width="36" height="${118 - (i % 3) * 8}" fill="${['#ff6f6f', '#ffb347', '#6fd97b', '#6fa8ff', '#b58cff', '#ff9cc7'][(i + r) % 6]}" stroke="#4a3f63" stroke-width="2"/>`).join('')).join('')}
+          <g class="bigcase-sign"><rect x="520" y="188" width="560" height="68" rx="34" fill="#ff6fb1" stroke="#fff" stroke-width="6"/>${emo('📚', 572, 222, 40)}${emo('📚', 1028, 222, 40)}${label("MIRA & MAIA'S BOOKS", 800, 236, 36)}</g></g>
         <rect x="60" y="590" width="1480" height="40" rx="8" fill="#c9a46a"/>
         ${books.map((id, i) => { const c = BOOK_ART[id].c, x = 212 + i * 148; return `<g class="book" data-id="${id}" style="cursor:pointer"><rect x="${x}" y="420" width="126" height="172" rx="10" fill="${c}" stroke="#4a3f63" stroke-width="5"/><rect x="${x}" y="420" width="18" height="172" fill="#000" opacity=".15"/>${emo(BOOK_ART[id].icon, x + 70, 500, 70)}${emo('⭐', x + 112, 428, 40, 'class="read-star" opacity="0"')}</g>`; }).join('')}
         <rect x="660" y="720" width="280" height="120" rx="60" fill="#ffd93d" opacity=".8"/>
@@ -368,6 +369,11 @@
         <g class="desk" style="cursor:pointer">${emo('👩‍💼', 1290, 640, 110)}<rect x="1170" y="660" width="240" height="90" rx="8" fill="#8a5a3c"/><rect x="1160" y="652" width="260" height="16" rx="6" fill="#a8744a"/>${emo('📇', 1220, 640, 34)}<rect x="1340" y="636" width="40" height="18" rx="4" fill="#333"/><circle cx="1360" cy="640" r="4" fill="#ff5252"/></g>`, 'town.libraryIn', () => library());
       putKid(1100, 820);
       const read = new Set(); let done = false, busy = false, out = 0;
+      // the big bookcase: every one of Mira & Maia's Books (bookshelf.js); opening one counts as reading it
+      tapOn(svg2, '.bigcase', (c, e) => {
+        if (busy) return; G.sfx.sparkle(); burstAt(e, '📚', 5);
+        G.openBookshelf(el, slug => { read.add('kb:' + slug); if (read.size >= 3 && !done) { done = true; later(() => win('library'), 300); } });
+      });
       tapOn(svg2, '.puppets', p => { if (p.classList.contains('show')) return; p.classList.add('show'); G.sfx.hoot(); later(G.sfx.boing, 900); G.beep(G.T('town.puppets')); later(() => p.classList.remove('show'), 4200); });
       tapOn(svg2, '.desk', (d, e) => {
         if (busy) return; busy = true;
