@@ -13,7 +13,7 @@ really goes is a first guess, and the kids can move all of it. The play corner i
 living room by the fireplace; the den off the big bedroom is Baba's office, and Mama works
 at the built-in desk at the top of the stairs, which is where the kids find them for jobs.
 
-Three views, on the button at the top: the flat map, a 3D dollhouse you can turn and zoom,
+Three views, on the Map | 3D | Walk switch at the top (the one that is on is lit up; Esc also goes back to the map, and the game always starts on the map): the flat map, a 3D dollhouse you can turn and zoom,
 and walking inside in 3D. Everything works in all three, including decorating and obstacle
 courses. The 3D scene is built from the same map and drawings (`js/view3d.js`, with
 three.js in `vendor/`, MIT license).

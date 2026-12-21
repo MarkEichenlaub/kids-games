@@ -247,6 +247,7 @@
     if (!down || G.modalOpen()) { if (down && e.key === 'Escape') G.closeModal(); return; }
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') { e.preventDefault(); if (W.mode === 'play') W.act(); }
     else if (e.key === 'Escape' && W.mode === 'decor') G.decor.close();
+    else if (e.key === 'Escape' && G.V3.on && W.setView) { G.sfx.whoosh(); W.setView('2d'); } // Esc also leaves 3D
   }
 
   // ---------- one step of the world ----------
@@ -442,7 +443,11 @@
           <div class="pill course hidden" id="course-pill"></div>
           <button class="round-btn hidden" id="btn-stop" title="Stop">✖</button>
           <div class="pill quest hidden" id="quest-pill"></div>
-          <button class="round-btn wide" id="btn-view" title="Change the view">🗺️</button>
+          <div class="view-pick" id="view-pick" role="group" aria-label="Pick a view">
+            <button data-view="2d" title="The flat map"><b>🗺️</b><span>Map</span></button>
+            <button data-view="tilt" title="The house in 3D: turn it and zoom"><b>🧊</b><span>3D</span></button>
+            <button data-view="walk" title="Walk inside in 3D"><b>👀</b><span>Walk</span></button>
+          </div>
           <button class="round-btn hidden" id="btn-photo" title="Real photo">📷</button>
           <button class="round-btn wide" id="btn-pass" title="Passport">📖 <span id="stamp-count"></span></button>
           <div class="pill">⭐ <span class="star-count">0</span></div>
@@ -476,18 +481,25 @@
       for (const who of ['mama', 'baba']) { const [fl, x, y] = M.people[who]; W.npcs.push({ id: who, who, floor: fl, x, y, onTap: n => G.Q.talk(n) }); }
       aimCamera(0, true); updateHud();
       cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove);
-      // the 3D view: its own canvas over the map, and a button that steps map -> dollhouse -> walking inside
-      const VIEWS = ['2d', 'tilt', 'walk'], VICON = { '2d': '🗺️', tilt: '🏠', walk: '👀' };
-      const c3 = G.V3.ok && G.V3.init(root), vbtn = G.$('#btn-view', root), turn = G.$('#turn-btns', root);
-      const setView = (m, quiet) => { G.V3.set(m); m = G.V3.mode; vbtn.textContent = VICON[m]; turn.classList.toggle('hidden', m !== 'tilt'); if (!quiet) G.beep(G.T('view.' + m)); };
+      // the 3D view: its own canvas over the map, and a three-way switch at the top (map, 3D house, walking
+      // inside) that always shows which view is on, so getting back to the map is one tap on "Map"
+      const c3 = G.V3.ok && G.V3.init(root), pick = G.$('#view-pick', root), turn = G.$('#turn-btns', root);
+      const setView = (m, quiet) => {
+        if (m === G.V3.mode && !quiet) return;
+        G.V3.set(m); m = G.V3.mode;
+        for (const b of pick.children) b.classList.toggle('on', b.dataset.view === m);
+        root.classList.toggle('in3d', m !== '2d'); turn.classList.toggle('hidden', m !== 'tilt');
+        if (!quiet) G.beep(G.T('view.' + m));
+      };
+      W.setView = setView;
       if (c3) {
         c3.addEventListener('pointerdown', onDown); c3.addEventListener('pointermove', onMove);
         c3.addEventListener('wheel', e => { e.preventDefault(); G.V3.zoom(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: false });
-        vbtn.onclick = () => { G.sfx.whoosh(); setView(VIEWS[(VIEWS.indexOf(G.V3.mode) + 1) % 3]); };
+        for (const b of pick.children) b.onclick = () => { if (b.dataset.view === G.V3.mode) return; G.sfx.whoosh(); setView(b.dataset.view); };
         G.$('#btn-turnl', root).onclick = () => { G.sfx.tap(); G.V3.turn(1); }; G.$('#btn-turnr', root).onclick = () => { G.sfx.tap(); G.V3.turn(-1); };
         G.$('#btn-zin', root).onclick = () => { G.sfx.tap(); G.V3.zoom(0.85); }; G.$('#btn-zout', root).onclick = () => { G.sfx.tap(); G.V3.zoom(1.18); };
-        setView(G.save.settings.view || '2d', true);
-      } else vbtn.classList.add('hidden');
+        setView('2d', true); // always start on the flat map, even if 3D was on last time
+      } else { pick.classList.add('hidden'); W.setView = null; }
       window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
       window.addEventListener('resize', resize);
       G.$('#btn-menu', root).onclick = () => { G.sfx.tap(); G.menu(); };
