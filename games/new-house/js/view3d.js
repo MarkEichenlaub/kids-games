@@ -62,7 +62,7 @@
     const a = Math.atan2(y2 - y1, x2 - x1), mx = (x1 + x2) / 2, my = (y1 + y2) / 2, nx = -Math.sin(a), ny = Math.cos(a);
     const sideCol = s => { const r = inside(floor, mx + nx * 0.7 * s, my + ny * 0.7 * s); return r ? paintOf(r) : (WALLCOL[kind] || (inside(floor, mx - nx * 0.7 * s, my - ny * 0.7 * s) ? WALLCOL.t : '#fffdf8')); };
     let m;
-    if (glass) m = new T.Mesh(new T.BoxGeometry(L, y1h - y0, 0.12), new T.MeshBasicMaterial({ color: '#9fdcff', transparent: true, opacity: 0.45 }));
+    if (glass) { m = new T.Mesh(new T.BoxGeometry(L, y1h - y0, 0.12), new T.MeshBasicMaterial({ color: '#9fdcff', transparent: true, opacity: 0.45 })); m.userData.wall = [x1, y1, x2, y2]; }
     else {
       const p = new T.MeshLambertMaterial({ color: sideCol(1) }), n = new T.MeshLambertMaterial({ color: sideCol(-1) }), t = new T.MeshLambertMaterial({ color: '#e7e1d6' });
       m = new T.Mesh(new T.BoxGeometry(L + ext * 2, y1h - y0, 0.44), [t, t, t, t, p, n]); m.userData.wall = [x1, y1, x2, y2];
@@ -208,10 +208,12 @@
     a.userData.seen = true; return a;
   }
   const kidPaint = ch => (c, cv) => { c.translate(cv.width / 2, cv.height * 0.93); c.scale(cv.width / 3.4, cv.width / 3.4); A.kid(c, { who: ch.who, costume: ch.costume, t: ch.t, moving: ch.moving, face: ch.face, bounce: ch.hop, hold: ch.hold }); };
+  // walking inside, the kids are always drawn in front, so a shelf or a door frame never swallows them
+  const onTop = (a, order) => { const top = V.mode === 'walk'; a.renderOrder = top ? order : 0; if (a.material.depthTest === !top) return; a.material.depthTest = !top; a.material.needsUpdate = true; }; // the nearer kid in front
   function people(fl, t) {
     for (const a of actors.values()) a.userData.seen = false;
     const put = (a, x, y, plan) => { a.position.set(x, 0, y); a.userData.plan = plan || [x, y]; a.visible = true; };
-    for (const ch of [W.sis, W.player]) if (ch.floor === fl && !ch.hidden && W.mode !== 'decor') { const a = actor('kid' + ch.who, 3.4, 5.1, 64, kidPaint(ch)); a.center.set(0.5, 0.07); a.userData.tex.userData.paint = kidPaint(ch); repaint(a.userData.tex); put(a, ch.x, ch.y); a.userData.plan = null; } // taps go through the kids to what is behind them
+    for (const ch of [W.sis, W.player]) if (ch.floor === fl && !ch.hidden && W.mode !== 'decor') { const a = actor('kid' + ch.who, 3.4, 5.1, 64, kidPaint(ch)); a.center.set(0.5, 0.07); a.userData.tex.userData.paint = kidPaint(ch); repaint(a.userData.tex); put(a, ch.x, ch.y); a.userData.plan = null; onTop(a, 1000 - Math.round(Math.hypot(camera.position.x - ch.x, camera.position.z - ch.y) * 10)); } // taps go through the kids to what is behind them
     for (const n of W.npcs) if (n.floor === fl) { const a = actor('npc' + n.id, 3.2, 6.4, 56, () => { }); a.center.set(0.5, 0.05); a.userData.tex.userData.paint = (c, cv) => { c.translate(cv.width / 2, cv.height * 0.95); c.scale(cv.width / 3.2, cv.width / 3.2); A.grownup(c, { who: n.who, t, mark: n.mark, wave: n.wave, apron: n.apron }); }; repaint(a.userData.tex); put(a, n.x, n.y, [n.x, n.y - 1]); }
     if (W.pet && W.pet.floor === fl && W.mode !== 'decor') { const p = W.pet, a = actor('pet', 1.8, 1.8, 64, () => { }); a.center.set(0.5, 0.1); a.userData.tex.userData.paint = (c, cv) => { c.translate(cv.width / 2, cv.height * 0.9); c.scale(cv.width / 1.8, cv.width / 1.8); A.pet(c, p); }; repaint(a.userData.tex); put(a, p.x, p.y); a.userData.plan = null; }
     for (const p of W.props) if (p.floor === fl) {
@@ -275,7 +277,18 @@
     V.yaw += dy * (snap ? 1 : Math.min(1, dt * (V.mode === 'walk' && !st ? 2.2 : 6)));
     const k = snap ? 1 : Math.min(1, dt * 6);
     focus.x += (tx - focus.x) * k; focus.z += (tz - focus.z) * k; focus.y += (ty - focus.y) * k;
-    V.d = (V.d || D) + (D - (V.d || D)) * k; V.pitch = (V.pitch || pitch) + (pitch - (V.pitch || pitch)) * k;
+    let kd = k;
+    if (V.mode === 'walk' && !st) {
+      // walking inside: the camera never backs out through a wall. When the room behind is
+      // short, it comes in closer and higher and looks down over the kids' heads instead.
+      const want = Math.cos(pitch) * D, up = Math.sin(pitch) * D, room = roomBehind(focus.x, focus.z, Math.sin(V.yaw), Math.cos(V.yaw), want);
+      if (room < want) {
+        const hd = Math.max(1, room), f = (hd - 1) / Math.max(0.01, want - 1), v = up + (1 - f) * 0.6;
+        pitch = Math.atan2(v, hd); D = Math.hypot(v, hd);
+        if (D < (V.d || D)) kd = snap ? 1 : Math.min(1, dt * 14); // come in fast, so it never sits inside a wall
+      }
+    }
+    V.d = (V.d || D) + (D - (V.d || D)) * kd; V.pitch = (V.pitch || pitch) + (pitch - (V.pitch || pitch)) * kd;
     const ch = Math.cos(V.pitch) * V.d;
     camera.position.set(focus.x + Math.sin(V.yaw) * ch, focus.y + Math.sin(V.pitch) * V.d, focus.z + Math.cos(V.yaw) * ch);
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -291,7 +304,41 @@
         const ms = Array.isArray(m.material) ? m.material : [m.material];
         m.visible = o > 0;
       }
+      // and so do tall built-ins and furniture standing between the camera and the player
+      for (const g of [built.fx, built.items]) for (const m of g.children) {
+        if (m.userData.door) continue;
+        let hide = false;
+        if (walk) {
+          const key = m.position.x + ',' + m.position.z + ',' + m.rotation.y;
+          if (m.userData.bbKey !== key) { m.userData.bbKey = key; m.userData.bb = new T.Box3().setFromObject(m); }
+          const b = m.userData.bb;
+          hide = b.max.y > 2 && !(p.x > b.min.x && p.x < b.max.x && p.y > b.min.z && p.y < b.max.z) && segBox(cx, cz, p.x, p.y, b.min.x - 0.2, b.min.z - 0.2, b.max.x + 0.2, b.max.z + 0.2);
+        }
+        if (hide) { m.visible = false; m.userData.hidWalk = true; } else if (m.userData.hidWalk) { m.visible = true; m.userData.hidWalk = false; }
+      }
     }
+  }
+  // does the flat segment (x1, y1)-(x2, y2) cross the box?
+  const segBox = (x1, y1, x2, y2, bx0, by0, bx1, by1) => {
+    let t0 = 0, t1 = 1; const dx = x2 - x1, dy = y2 - y1;
+    for (const [d, a, lo, hi] of [[dx, x1, bx0, bx1], [dy, y1, by0, by1]]) {
+      if (Math.abs(d) < 1e-9) { if (a < lo || a > hi) return false; continue; }
+      let ta = (lo - a) / d, tb = (hi - a) / d; if (ta > tb) [ta, tb] = [tb, ta];
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return false;
+    }
+    return true;
+  };
+  // how far the camera can back away from (x, y) in direction (ux, uy) before it would meet a wall
+  function roomBehind(x, y, ux, uy, max) {
+    const F = M.floors[W.floor]; let best = max + 0.7;
+    const hit = s => {
+      const ex = s[2] - s[0], ey = s[3] - s[1], den = ux * ey - uy * ex; if (Math.abs(den) < 1e-9) return;
+      const qx = s[0] - x, qy = s[1] - y, t = (qx * ey - qy * ex) / den, u = (qx * uy - qy * ux) / den;
+      if (t > 0 && t < best && u >= -0.02 && u <= 1.02) best = t;
+    };
+    for (const s of F.walls) hit(s);
+    for (const s of F.fences) if (s[4] === 'neighbor' || s[4] === 'wood') hit(s);
+    return best - 0.7; // stop short of the wall's face
   }
   const side = (ax, ay, bx, by, px, py) => (bx - ax) * (py - ay) - (by - ay) * (px - ax);
   const nearSeg = (px, py, s) => { const dx = s[2] - s[0], dy = s[3] - s[1], l2 = dx * dx + dy * dy, t = l2 ? G.clamp(((px - s[0]) * dx + (py - s[1]) * dy) / l2, 0, 1) : 0; return Math.hypot(px - (s[0] + t * dx), py - (s[1] + t * dy)); };
