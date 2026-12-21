@@ -177,13 +177,17 @@
     }
     return out;
   }
-  function nearest(maxD) {
-    const p = W.player; let best = null, bd = maxD;
+  function nearest(maxD, keep) {
+    const p = W.player; let best = null, bd = maxD, kept = null, kd = 0;
     for (const tb of touchables()) {
       const d = tb.kind === 'npc' ? G.dist(p.x, p.y, tb.o.x, tb.o.y) : rectDist(p.x, p.y, tb.x, tb.y, tb.w, tb.h);
       const pri = tb.kind === 'prop' || tb.kind === 'npc' ? d - 0.6 : d;
+      if (keep && tb.o === keep.o) { kept = tb; kd = pri; }
       if (pri < bd) { bd = pri; best = tb; }
     }
+    // the thing already picked stays picked until another is clearly nearer or she has walked
+    // well away, so the pointing hand does not hop back and forth between two things
+    if (kept && kd < maxD + 0.5 && !(best && best.o !== kept.o && bd < kd - 0.5)) return kept;
     return best;
   }
   function touch(tb) {
@@ -283,8 +287,12 @@
     itemsTick(dt);
     if (W.mode === 'play') G.course.tick(dt);
     // which room?
-    const r = M.roomAt(p.floor, p.x, p.y);
-    if ((r ? r.id : null) !== W.roomId) enterRoom(r);
+    // (a new room counts once she has been in it for a moment, so a doorway or the line between
+    // two rooms does not flicker the name and the buttons)
+    const r = M.roomAt(p.floor, p.x, p.y), rid = r ? r.id : null;
+    if (rid === W.roomId) roomT = 0;
+    else if (rid !== roomNext) { roomNext = rid; roomT = 0; }
+    else if ((roomT += dt) > (r ? 0.25 : 0.7) || !W.roomId) enterRoom(r);
     // sparkles
     for (const q of W.parts) { q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 6 * dt; }
     W.parts = W.parts.filter(q => q.age < q.life);
@@ -293,7 +301,7 @@
     G.Q && G.Q.tick && G.Q.tick(dt);
     saveT += dt; if (saveT > 3) { saveT = 0; const P = G.P(); P.pos = { floor: p.floor, x: +p.x.toFixed(1), y: +p.y.toFixed(1) }; G.persist(); }
   }
-  let saveT = 0;
+  let saveT = 0, roomT = 0, roomNext = null;
   function tagAlong(ch, lead, far, side, dt, speed = SPEED * 1.05) {
     if (ch.floor !== lead.floor) { ch.wait = (ch.wait || 0) + dt; if (ch.wait > 0.7) { ch.wait = 0; W.place(ch, lead.floor, lead.x - lead.face * 1.2, lead.y + 0.6); } ch.moving = false; return; }
     const d = G.dist(ch.x, ch.y, lead.x, lead.y);
@@ -323,12 +331,15 @@
       if (Math.hypot(it.vx, it.vy) < 0.4) { it.vx = it.vy = 0; it.hop = 0; it.x = +it.x.toFixed(2); it.y = +it.y.toFixed(2); G.persist(); }
     }
   }
-  let hintT = 0;
+  let hintT = 0, litT = -9;
   function hintTick(dt) {
     hintT -= dt; if (hintT > 0) return; hintT = 0.15;
     const run = G.course.run;
-    W.near = W.mode === 'play' && !run ? nearest(REACH) : null;
-    hud.act.classList.toggle('hidden', !W.near && !run); hud.act.textContent = run ? '⬆️' : '👆';
+    W.near = W.mode === 'play' && !run ? nearest(REACH, W.near) : null;
+    // the touch button keeps its place: bright when there is something to touch, pale when not (then it is a hop)
+    if (W.near || run) litT = W.t; // (once lit it stays lit for half a second, so walking past things does not make it blink)
+    hud.act.classList.toggle('hidden', W.mode === 'decor'); hud.act.classList.toggle('idle', Math.abs(W.t - litT) > 0.5);
+    const face = run ? '⬆️' : '👆'; if (hud.act.textContent !== face) hud.act.textContent = face;
     const can = W.mode === 'play' && !run && W.roomId && G.course.valid(W.roomId);
     hud.go.classList.toggle('hidden', !can);
     if (can && !G.P().done.say_courseFound && G.P().intro) { G.P().done.say_courseFound = 1; G.persist(); G.beep(G.T('course.found'), { queue: true }); }
@@ -398,8 +409,8 @@
     if (!tg || W.mode !== 'play') { el.classList.add('hidden'); return; }
     let gx = tg.x, gy = tg.y;
     if (tg.floor !== W.floor) { const s = M.stairGoal(W.floor); gx = s[0]; gy = s[1]; }
-    const [sx, sy] = W.toScreen(gx, gy - 1.5), m = 70;
-    if (sx > m && sx < vw - m && sy > m + 40 && sy < vh - m && tg.floor === W.floor) { el.classList.add('hidden'); return; }
+    const [sx, sy] = W.toScreen(gx, gy - 1.5), shown = !el.classList.contains('hidden'), m = 70, e = shown ? 30 : 0; // e: how far back in it must come
+    if (sx > m + e && sx < vw - m - e && sy > m + 40 + e && sy < vh - m - e && tg.floor === W.floor) { el.classList.add('hidden'); return; }
     const cx = G.clamp(sx, m, vw - m), cy = G.clamp(sy, m + 50, vh - m - 40);
     const [px, py] = W.toScreen(W.player.x, W.player.y - 1.5);
     const a = Math.atan2(sy - py, sx - px);
@@ -437,18 +448,18 @@
       root.innerHTML = `<canvas id="cv"></canvas>
         <div class="hud top">
           <button class="round-btn" id="btn-menu" title="Menu">🏠</button>
-          <div class="pill" id="room-pill"></div>
           <div class="pill small" id="floor-pill">⬇️ Downstairs</div>
+          <div class="pill" id="room-pill"></div>
           <div class="spacer"></div>
           <div class="pill course hidden" id="course-pill"></div>
           <button class="round-btn hidden" id="btn-stop" title="Stop">✖</button>
           <div class="pill quest hidden" id="quest-pill"></div>
+          <button class="round-btn hidden" id="btn-photo" title="Real photo">📷</button>
           <div class="view-pick" id="view-pick" role="group" aria-label="Pick a view">
             <button data-view="2d" title="The flat map"><b>🗺️</b><span>Map</span></button>
             <button data-view="tilt" title="The house in 3D: turn it and zoom"><b>🧊</b><span>3D</span></button>
             <button data-view="walk" title="Walk inside in 3D"><b>👀</b><span>Walk</span></button>
           </div>
-          <button class="round-btn hidden" id="btn-photo" title="Real photo">📷</button>
           <button class="round-btn wide" id="btn-pass" title="Passport">📖 <span id="stamp-count"></span></button>
           <div class="pill">⭐ <span class="star-count">0</span></div>
         </div>

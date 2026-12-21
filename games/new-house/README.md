@@ -14,7 +14,14 @@ living room by the fireplace; the den off the big bedroom is Baba's office, and 
 at the built-in desk at the top of the stairs, which is where the kids find them for jobs.
 
 Three views, on the Map | 3D | Walk switch at the top (the one that is on is lit up; Esc also goes back to the map, and the game always starts on the map): the flat map, a 3D dollhouse you can turn and zoom,
-and walking inside in 3D (the walking camera stays inside the room: when there is no space behind the kids it comes in closer and looks down over their heads, anything tall between the camera and the kids steps aside, and the kids are always drawn in front). Everything works in all three, including decorating and obstacle
+and walking inside in 3D. The walking camera stays inside the room and moves on soft springs (it eases into
+every turn and never lurches). Walls, doors and tall furniture near the line from the camera to the kids fade
+out and only fade back once they have been well clear for a moment with the camera at rest, so nothing pops or
+flashes; a grown-up standing in front of the kids goes see-through. On screen, every button keeps its own
+place: the touch button turns pale instead of vanishing, and a long room name is cut short instead of pushing
+the others along. `tools/stability-check.js` walks the kids through every room in each view and counts anything
+that flashes, jumps or moves; run it after changing the 3D view or the buttons.
+Everything works in all three, including decorating and obstacle
 courses. The 3D scene is built from the same map and drawings (`js/view3d.js`, with
 three.js in `vendor/`, MIT license).
 

@@ -57,15 +57,17 @@
   // ---------- walls ----------
   const inside = (floor, x, y) => { const r = M.roomAt(floor, x, y); return r && !OUTSIDE.includes(r.id) ? r : null; };
   const paintOf = r => { const p = G.save.house.paint[r.id], w = p && p.wall && A.WALLS[p.wall]; return !w || w === 'rainbow' ? (w ? '#ffc4e8' : '#fffdf8') : w; };
+  let wallN = 0; // each piece a hair thicker than the last, so two that overlap never shimmer
   function wallPiece(grp, floor, x1, y1, x2, y2, y0, y1h, kind, ext = 0.22, glass) {
     const L = Math.hypot(x2 - x1, y2 - y1); if (L < 0.02 || y1h - y0 < 0.02) return;
     const a = Math.atan2(y2 - y1, x2 - x1), mx = (x1 + x2) / 2, my = (y1 + y2) / 2, nx = -Math.sin(a), ny = Math.cos(a);
     const sideCol = s => { const r = inside(floor, mx + nx * 0.7 * s, my + ny * 0.7 * s); return r ? paintOf(r) : (WALLCOL[kind] || (inside(floor, mx - nx * 0.7 * s, my - ny * 0.7 * s) ? WALLCOL.t : '#fffdf8')); };
     let m;
-    if (glass) { m = new T.Mesh(new T.BoxGeometry(L, y1h - y0, 0.12), new T.MeshBasicMaterial({ color: '#9fdcff', transparent: true, opacity: 0.45 })); m.userData.wall = [x1, y1, x2, y2]; }
+    if (glass) { m = new T.Mesh(new T.BoxGeometry(L, y1h - y0, 0.12), new T.MeshBasicMaterial({ color: '#9fdcff', transparent: true, opacity: 0.45, depthWrite: false })); m.userData.wall = [x1, y1, x2, y2]; }
     else {
       const p = new T.MeshLambertMaterial({ color: sideCol(1) }), n = new T.MeshLambertMaterial({ color: sideCol(-1) }), t = new T.MeshLambertMaterial({ color: '#e7e1d6' });
-      m = new T.Mesh(new T.BoxGeometry(L + ext * 2, y1h - y0, 0.44), [t, t, t, t, p, n]); m.userData.wall = [x1, y1, x2, y2];
+      const thin = (wallN++ % 23) * 0.0016;
+      m = new T.Mesh(new T.BoxGeometry(L + ext * 2 - thin, y1h - y0 - (y1h > 8 ? thin : 0), 0.44 - thin), [t, t, t, t, p, n]); m.userData.wall = [x1, y1, x2, y2];
     }
     m.position.set(mx, (y0 + y1h) / 2, my); m.rotation.y = -a; grp.add(m);
   }
@@ -93,7 +95,8 @@
     for (const d of F.doors) { // open door leaves
       const len = d[2], h = Math.min(H, 6.8), col = d[4] === 'front' ? '#2f4a6b' : d[4] === 'glass' ? '#bfe6ff' : '#ffffff';
       const g = new T.BoxGeometry(len, h, 0.14); g.translate(len / 2, 0, 0);
-      const m = new T.Mesh(g, d[4] === 'glass' ? new T.MeshLambertMaterial({ color: col, transparent: true, opacity: 0.6 }) : mat(col)); m.position.set(d[0], h / 2, d[1]); m.rotation.y = -d[3] * Math.PI / 180; grp.add(m);
+      const m = new T.Mesh(g, d[4] === 'glass' ? new T.MeshLambertMaterial({ color: col, transparent: true, opacity: 0.6, depthWrite: false }) : mat(col)); m.position.set(d[0], h / 2, d[1]); m.rotation.y = -d[3] * Math.PI / 180; grp.add(m);
+      m.userData.wall = [d[0], d[1], d[0] + len * Math.cos(d[3] * Math.PI / 180), d[1] + len * Math.sin(d[3] * Math.PI / 180)]; // an open door steps out of the way like a wall
     }
     for (const f of F.fences) {
       const [x1, y1, x2, y2, kind] = f; if (kind === 'none') continue;
@@ -171,8 +174,9 @@
     }
     else if (d.round) g.add(cyl(0, 0, w / 2, d.round, side, 0, topTex()));
     else if (d.glow) { const on = it.on !== false; const m = new T.Mesh(new T.SphereGeometry(0.62, 16, 12), new T.MeshBasicMaterial({ color: on ? '#fff1b8' : '#e6dfd0' })); m.position.y = 0.62; g.add(m); }
-    else if (t.startsWith('bed')) { g.add(block(-w / 2, -h / 2, w, h, 1.9, topTex(), '#ffffff')); g.add(block(-w / 2, -h / 2, w, 0.4, 3.4, '#d9b48a', '#d9b48a')); }
-    else if (d.ourBed) { g.add(block(-w / 2, -h / 2, w, h, 2, itemTop(it, d, '#ffffff'), '#ffffff')); g.add(block(-w / 2, -h / 2, w, 0.4, 4, d.head, d.head)); if (d.tent) { const ut = canvasTex(256, 128, c => { c.fillStyle = '#f7c6e4'; c.fillRect(0, 0, 256, 128); ['#ff8fb8', '#ffd93d', '#8fd8ff', '#c9a8ff'].forEach((col, k) => { c.fillStyle = col; c.fillRect(0, 96 + k * 8, 256, 8); }); c.font = '40px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (let k = 0; k < 4; k++) c.fillText(k % 2 ? '✨' : '🦄', 32 + k * 64, 56); }); const m = new T.Mesh(new T.SphereGeometry(w / 2 + 0.1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), new T.MeshLambertMaterial({ map: ut, side: T.DoubleSide })); m.scale.set(1, 1.3, 1.25); m.position.set(0, 2, -h / 2 + 1.9); g.add(m); } }
+    // (a headboard is a hair wider than its bed, so their sides never shimmer)
+    else if (t.startsWith('bed')) { g.add(block(-w / 2, -h / 2, w, h, 1.9, topTex(), '#ffffff')); g.add(block(-w / 2 - 0.03, -h / 2 - 0.03, w + 0.06, 0.4, 3.4, '#d9b48a', '#d9b48a')); }
+    else if (d.ourBed) { g.add(block(-w / 2, -h / 2, w, h, 2, itemTop(it, d, '#ffffff'), '#ffffff')); g.add(block(-w / 2 - 0.03, -h / 2 - 0.03, w + 0.06, 0.4, 4, d.head, d.head)); if (d.tent) { const ut = canvasTex(256, 128, c => { c.fillStyle = '#f7c6e4'; c.fillRect(0, 0, 256, 128); ['#ff8fb8', '#ffd93d', '#8fd8ff', '#c9a8ff'].forEach((col, k) => { c.fillStyle = col; c.fillRect(0, 96 + k * 8, 256, 8); }); c.font = '40px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (let k = 0; k < 4; k++) c.fillText(k % 2 ? '✨' : '🦄', 32 + k * 64, 56); }); const m = new T.Mesh(new T.SphereGeometry(w / 2 + 0.1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), new T.MeshLambertMaterial({ map: ut, side: T.DoubleSide })); m.scale.set(1, 1.3, 1.25); m.position.set(0, 2, -h / 2 + 1.9); g.add(m); } }
     else if (d.flat) { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: topTex(true), transparent: true, alphaTest: 0.03, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; m.renderOrder = 1; g.add(m); }
     else { g.add(block(-w / 2, -h / 2, w, h, d.tall || IH[t] || 2, topTex(), side)); if (d.tv) g.add(block(-2.2, -h / 2 + 0.25, 4.4, 0.2, 2.5, it.on ? '#7fd0ff' : '#22242b', '#22242b', (d.tall || 2.6))); }
     g.userData.it = it;
@@ -209,11 +213,26 @@
   }
   const kidPaint = ch => (c, cv) => { c.translate(cv.width / 2, cv.height * 0.93); c.scale(cv.width / 3.4, cv.width / 3.4); A.kid(c, { who: ch.who, costume: ch.costume, t: ch.t, moving: ch.moving, face: ch.face, bounce: ch.hop, hold: ch.hold }); };
   // walking inside, the kids are always drawn in front, so a shelf or a door frame never swallows them
-  const onTop = (a, order) => { const top = V.mode === 'walk'; a.renderOrder = top ? order : 0; if (a.material.depthTest === !top) return; a.material.depthTest = !top; a.material.needsUpdate = true; }; // the nearer kid in front
+  const onTop = a => { const top = V.mode === 'walk'; a.userData.kid = true; if (a.material.depthTest === !top) return; a.material.depthTest = !top; a.material.needsUpdate = true; };
+  // ... and whoever stands nearer than the kids (Mama, a pet, a toy) is drawn after them, nearest last
+  function order() {
+    const walk = V.mode === 'walk', cx = camera.position.x, cz = camera.position.z; let far = 0;
+    for (const a of actors.values()) { a.userData.cd = Math.hypot(a.position.x - cx, a.position.z - cz); if (a.userData.kid && a.userData.cd > far) far = a.userData.cd; }
+    for (const a of actors.values()) a.renderOrder = walk && a.userData.cd <= far ? 3000 - Math.round(a.userData.cd * 20) : 0;
+    // ... and goes see-through while standing right between the camera and the player, so she is never lost behind a grown-up
+    const p = W.player, pd = Math.hypot(p.x - cx, p.y - cz);
+    for (const a of actors.values()) {
+      if (a.userData.kid) continue;
+      const u = a.userData, off = walk && u.cd < pd - 0.3 ? nearSeg(a.position.x, a.position.z, [cx, cz, p.x, p.y]) : 99;
+      if (off < 1.2) u.thin = true; else if (off > 1.8) u.thin = false;
+      const to = u.thin ? 0.3 : 1, o = a.material.opacity;
+      if (o !== to) a.material.opacity = Math.abs(to - o) < 0.06 ? to : o + Math.sign(to - o) * 0.06;
+    }
+  }
   function people(fl, t) {
     for (const a of actors.values()) a.userData.seen = false;
     const put = (a, x, y, plan) => { a.position.set(x, 0, y); a.userData.plan = plan || [x, y]; a.visible = true; };
-    for (const ch of [W.sis, W.player]) if (ch.floor === fl && !ch.hidden && W.mode !== 'decor') { const a = actor('kid' + ch.who, 3.4, 5.1, 64, kidPaint(ch)); a.center.set(0.5, 0.07); a.userData.tex.userData.paint = kidPaint(ch); repaint(a.userData.tex); put(a, ch.x, ch.y); a.userData.plan = null; onTop(a, 1000 - Math.round(Math.hypot(camera.position.x - ch.x, camera.position.z - ch.y) * 10)); } // taps go through the kids to what is behind them
+    for (const ch of [W.sis, W.player]) if (ch.floor === fl && !ch.hidden && W.mode !== 'decor') { const a = actor('kid' + ch.who, 3.4, 5.1, 64, kidPaint(ch)); a.center.set(0.5, 0.07); a.userData.tex.userData.paint = kidPaint(ch); repaint(a.userData.tex); put(a, ch.x, ch.y); a.userData.plan = null; onTop(a); } // taps go through the kids to what is behind them
     for (const n of W.npcs) if (n.floor === fl) { const a = actor('npc' + n.id, 3.2, 6.4, 56, () => { }); a.center.set(0.5, 0.05); a.userData.tex.userData.paint = (c, cv) => { c.translate(cv.width / 2, cv.height * 0.95); c.scale(cv.width / 3.2, cv.width / 3.2); A.grownup(c, { who: n.who, t, mark: n.mark, wave: n.wave, apron: n.apron }); }; repaint(a.userData.tex); put(a, n.x, n.y, [n.x, n.y - 1]); }
     if (W.pet && W.pet.floor === fl && W.mode !== 'decor') { const p = W.pet, a = actor('pet', 1.8, 1.8, 64, () => { }); a.center.set(0.5, 0.1); a.userData.tex.userData.paint = (c, cv) => { c.translate(cv.width / 2, cv.height * 0.9); c.scale(cv.width / 1.8, cv.width / 1.8); A.pet(c, p); }; repaint(a.userData.tex); put(a, p.x, p.y); a.userData.plan = null; }
     for (const p of W.props) if (p.floor === fl) {
@@ -223,6 +242,7 @@
     const tg = W.target;
     if (tg && tg.floor === fl && W.mode === 'play') { const a = actor('target', 1.6, 1.6, 64, (c, cv) => { c.font = `${cv.height * 0.7}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('⭐', cv.width / 2, cv.height * 0.55); }); a.position.set(tg.x, 4.6 + (tg.tall || 0) + Math.sin(t * 5) * 0.3, tg.y); a.userData.plan = null; a.visible = true; ring.visible = true; ring.position.set(tg.x, 0.06, tg.y); ring.scale.setScalar(1 + 0.2 * Math.sin(t * 5)); } else ring.visible = false;
     for (const [k, a] of actors) if (!a.userData.seen) { scene.remove(a); a.material.map.dispose(); a.material.dispose(); actors.delete(k); }
+    order();
   }
   let ring, selBox, areaLines;
 
@@ -245,7 +265,8 @@
       const key = it.t + '|' + (it.on ? 1 : 0); let m = built.map.get(it);
       if (m && m.userData.key !== key) { built.items.remove(m); m = null; }
       if (!m) { m = buildItem(it); if (!m) continue; m.userData.key = key; built.items.add(m); built.map.set(it, m); }
-      m.position.set(it.x, (G.ITEMS[it.t].flat ? 0 : 0), it.y); m.rotation.y = -(it.r || 0) * Math.PI / 2;
+      m.position.set(it.x, 0, it.y); m.rotation.y = -(it.r || 0) * Math.PI / 2;
+      if (G.ITEMS[it.t].flat && m.children[0]) { m.children[0].renderOrder = 1 + seen.size * 0.001; m.children[0].position.y = 0.03 + seen.size * 0.0004; }
       m.traverse(o => { if (o.isMesh || o.isSprite) o.userData.plan = [it.x, it.y]; });
       seen.add(it);
     }
@@ -262,6 +283,14 @@
   }
 
   // ---------- camera ----------
+  // a soft spring: o[key] eases toward `to` in about `time` seconds, speeding up and slowing down
+  // gently (its speed is kept in o[key + 'V']), so the view never lurches
+  const damp = (o, key, to, time, dt, maxSpeed) => {
+    const w = 2 / time, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+    let ch = o[key] - to; if (maxSpeed) ch = G.clamp(ch, -maxSpeed * time, maxSpeed * time);
+    const v = o[key + 'V'] || 0, tmp = (v + w * ch) * dt;
+    o[key + 'V'] = (v - w * tmp) * e; o[key] = o[key] - ch + (ch + tmp) * e;
+  };
   const focus = new T.Vector3(12, 0, 60);
   function aim(dt, snap) {
     const p = W.player, st = W.mode === 'decor' && W.decor;
@@ -269,64 +298,116 @@
     if (st) { const q = st.box, big = Math.max(q[2] - q[0], q[3] - q[1]) > 20; tx = big ? st.cx : (q[0] + q[2]) / 2; tz = big ? st.cy : (q[1] + q[3]) / 2; V.yawTo = 0; pitch = 1.05; D = G.clamp(Math.max(q[2] - q[0], (q[3] - q[1]) * 1.25) * 1.7, 24, 44); fov = 36; }
     else if (V.mode === 'walk') {
       ty = 3; pitch = 0.42; D = 9.5; fov = 60;
-      const vx = p.x - (V.lx ?? p.x), vy = p.y - (V.ly ?? p.y);
-      if (p.moving && Math.hypot(vx, vy) > 0.002) V.yawTo = Math.atan2(-vx, -vy);
+      // turn to follow the way she is walking: her steady heading, not every little zigzag step
+      const vx = p.x - (V.lx ?? p.x), vy = p.y - (V.ly ?? p.y), sp = Math.hypot(vx, vy);
+      if (p.moving && sp > 0.002 && dt > 0) {
+        const kh = Math.min(1, dt * 4.5); V.hx = (V.hx || 0) + (vx / sp - (V.hx || 0)) * kh; V.hy = (V.hy || 0) + (vy / sp - (V.hy || 0)) * kh;
+        if (Math.hypot(V.hx, V.hy) > 0.6) V.yawTo = Math.atan2(-V.hx, -V.hy);
+      }
     } else { pitch = 0.95; D = V.dist; fov = 36; }
     V.lx = p.x; V.ly = p.y;
+    const walk = V.mode === 'walk' && !st;
     let dy = V.yawTo - V.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
-    V.yaw += dy * (snap ? 1 : Math.min(1, dt * (V.mode === 'walk' && !st ? 2.2 : 6)));
+    if (snap) { V.yaw += dy; V.yawV = V.dV = V.pitchV = 0; }
+    else if (walk) damp(V, 'yaw', V.yaw + dy, 0.55, dt, 2.8); // swings round behind her smoothly, never faster than a gentle turn
+    else { V.yaw += dy * Math.min(1, dt * 6); V.yawV = 0; }
     const k = snap ? 1 : Math.min(1, dt * 6);
     focus.x += (tx - focus.x) * k; focus.z += (tz - focus.z) * k; focus.y += (ty - focus.y) * k;
     let kd = k;
     if (V.mode === 'walk' && !st) {
       // walking inside: the camera never backs out through a wall. When the room behind is
       // short, it comes in closer and higher and looks down over the kids' heads instead.
-      const want = Math.cos(pitch) * D, up = Math.sin(pitch) * D, room = roomBehind(focus.x, focus.z, Math.sin(V.yaw), Math.cos(V.yaw), want);
+      // (three feelers, so it does not dart out through a doorway it only just lines up with)
+      const want = Math.cos(pitch) * D, up = Math.sin(pitch) * D;
+      const room = Math.min(...[-0.13, 0, 0.13].map(a => roomBehind(focus.x, focus.z, Math.sin(V.yaw + a), Math.cos(V.yaw + a), want)));
       if (room < want) {
         const hd = Math.max(1, room), f = (hd - 1) / Math.max(0.01, want - 1), v = up + (1 - f) * 0.6;
         pitch = Math.atan2(v, hd); D = Math.hypot(v, hd);
-        if (D < (V.d || D)) kd = snap ? 1 : Math.min(1, dt * 14); // come in fast, so it never sits inside a wall
       }
     }
-    V.d = (V.d || D) + (D - (V.d || D)) * kd; V.pitch = (V.pitch || pitch) + (pitch - (V.pitch || pitch)) * kd;
+    if (walk && !snap && V.d) {
+      // it comes in briskly and backs out gently, easing into the move both ways; a wall it is still
+      // passing through fades out of the way
+      const time = D < V.d ? 0.32 : 0.9;
+      damp(V, 'd', D, time, dt); damp(V, 'pitch', pitch, time, dt);
+    } else { V.d = (V.d || D) + (D - (V.d || D)) * kd; V.pitch = (V.pitch || pitch) + (pitch - (V.pitch || pitch)) * kd; V.dV = V.pitchV = 0; }
     const ch = Math.cos(V.pitch) * V.d;
     camera.position.set(focus.x + Math.sin(V.yaw) * ch, focus.y + Math.sin(V.pitch) * V.d, focus.z + Math.cos(V.yaw) * ch);
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     camera.lookAt(focus.x, focus.y + (st ? -1.5 : 0), focus.z); camera.updateMatrixWorld();
     W.cam.ppf = vh / (2 * Math.tan(fov * Math.PI / 360) * V.d); // roughly, for dragging the view around
-    // walls between the camera and the player go see-through
-    if (built) {
-      const cx = camera.position.x, cz = camera.position.z, walk = V.mode === 'walk' && !st;
-      for (const m of built.walls.children) {
-        const w = m.userData.wall; if (!w) continue;
-        let o = 1;
-        if (walk) { const d1 = side(cx, cz, p.x, p.y, w[0], w[1]) * side(cx, cz, p.x, p.y, w[2], w[3]), d2 = side(w[0], w[1], w[2], w[3], cx, cz) * side(w[0], w[1], w[2], w[3], p.x, p.y); if ((d1 <= 0 && d2 <= 0) || nearSeg(cx, cz, w) < 2) o = 0; }
-        const ms = Array.isArray(m.material) ? m.material : [m.material];
-        m.visible = o > 0;
+    // whatever stands between the camera and the player fades out of the way
+    if (built) hideInTheWay(dt, snap, V.mode === 'walk' && !st);
+  }
+
+  // ---------- things in the way fade out, and fade back in: nothing ever pops or flashes ----------
+  // A thing hides when it comes within HIDE feet of the line from the camera to the player, and
+  // only comes back once it has been more than SHOW feet clear of that line for a moment. The gap
+  // between the two is what stops a wall at the edge of the view from flickering as she walks.
+  const HIDE = 0.75, SHOW = 1.5, WAIT = 0.7, LANE = [[0, 2.6], [0.2, 2.2], [0.4, 1.8], [0.6, 1.4], [0.8, 1.05]]; // LANE: [how far along the line of sight, how wide the clear lane is there]
+  function setFade(m, f) {
+    const u = m.userData; if ((u.fade ?? 1) === f) return; u.fade = f;
+    if (!u.fmats) { // its own copies of its materials, made the first time it fades
+      u.fmats = []; const seen = new Map();
+      const own = mm => { let c = seen.get(mm); if (!c) { c = mm.clone(); c.userData = { o: mm.opacity, tr: mm.transparent, dw: mm.depthWrite }; seen.set(mm, c); u.fmats.push(c); } return c; };
+      m.traverse(o => { if (o.material) o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material); });
+    }
+    for (const c of u.fmats) { const b = c.userData, tr = b.tr || f < 1; c.opacity = b.o * f; if (c.transparent !== tr) { c.transparent = tr; c.needsUpdate = true; } c.depthWrite = b.dw && f > 0.6; }
+    m.visible = f > 0.02;
+  }
+  function fadeStep(m, d, dt, snap) { // d: how far it is from the line of sight
+    const u = m.userData;
+    // (the wait only counts while the camera is fairly still: nothing comes back in the middle of a swing, only to go again)
+    const calm = Math.abs(V.yawV || 0) < 0.5 && Math.abs(V.dV || 0) < 1.5;
+    if (d < HIDE) { u.hid = true; u.clearT = 0; } else if (d > SHOW) { if (calm) u.clearT = (u.clearT || 0) + dt; if (u.clearT > WAIT || snap) u.hid = false; }
+    const f = u.fade ?? 1, to = u.hid ? 0 : 1;
+    if (f !== to) setFade(m, snap ? to : to > f ? Math.min(1, f + dt * 2.5) : Math.max(0, f - dt * 8));
+  }
+  function hideInTheWay(dt, snap, walk) {
+    const p = W.player, cx = camera.position.x, cz = camera.position.z;
+    // the line of sight stops a step short of her, so the wall she is standing against stays
+    let ex = p.x, ey = p.y; const L = Math.hypot(p.x - cx, p.y - cz); if (L > 2) { ex = cx + (p.x - cx) * (L - 1) / L; ey = cz + (p.y - cz) * (L - 1) / L; }
+    for (const m of built.walls.children) {
+      const w = m.userData.wall; if (!w) continue;
+      let d = 99;
+      if (walk) { // the clear lane is wide at the camera and narrows toward her, so a wall right beside the camera does not fill the picture
+        d = segSeg(cx, cz, ex, ey, w[0], w[1], w[2], w[3]);
+        for (const [t, r] of LANE) d = Math.min(d, nearSeg(cx + (ex - cx) * t, cz + (ey - cz) * t, w) - r + HIDE);
       }
-      // and so do tall built-ins and furniture standing between the camera and the player
-      for (const g of [built.fx, built.items]) for (const m of g.children) {
-        if (m.userData.door) continue;
-        let hide = false;
-        if (walk) {
-          const key = m.position.x + ',' + m.position.z + ',' + m.rotation.y;
-          if (m.userData.bbKey !== key) { m.userData.bbKey = key; m.userData.bb = new T.Box3().setFromObject(m); }
-          const b = m.userData.bb;
-          hide = b.max.y > 2 && !(p.x > b.min.x && p.x < b.max.x && p.y > b.min.z && p.y < b.max.z) && segBox(cx, cz, p.x, p.y, b.min.x - 0.2, b.min.z - 0.2, b.max.x + 0.2, b.max.z + 0.2);
+      fadeStep(m, d, dt, snap);
+    }
+    for (const g of [built.fx, built.items]) for (const m of g.children) {
+      if (m.userData.door) continue;
+      let d = 99;
+      if (walk) {
+        const key = m.position.x + ',' + m.position.z + ',' + m.rotation.y;
+        if (m.userData.bbKey !== key) { m.userData.bbKey = key; m.userData.bb = new T.Box3().setFromObject(m); }
+        const b = m.userData.bb;
+        // in the way if it stands on the line of sight and is tall enough there to cover her to the waist
+        if (b.max.y > 1.4 && !(p.x > b.min.x && p.x < b.max.x && p.y > b.min.z && p.y < b.max.z)) {
+          const hc = camera.position.y, sight = q => hc + (1.3 - hc) * q[1] * (L > 2 ? (L - 1) / L : 1); // how high the line of sight is where it leaves the thing
+          const q0 = segBox(cx, cz, ex, ey, b.min.x - 0.15, b.min.z - 0.15, b.max.x + 0.15, b.max.z + 0.15), q1 = q0 || segBox(cx, cz, ex, ey, b.min.x - 1, b.min.z - 1, b.max.x + 1, b.max.z + 1);
+          d = q0 && b.max.y > sight(q0) ? 0 : q1 && b.max.y > sight(q1) - 0.8 ? 1 : 99;
         }
-        if (hide) { m.visible = false; m.userData.hidWalk = true; } else if (m.userData.hidWalk) { m.visible = true; m.userData.hidWalk = false; }
       }
+      if (d === 99 && m.userData.fade == null) continue; // never been in the way
+      fadeStep(m, d, dt, snap);
     }
   }
-  // does the flat segment (x1, y1)-(x2, y2) cross the box?
+  // how far apart two flat segments are
+  const segSeg = (ax, ay, bx, by, cx, cy, dx, dy) => {
+    if (side(ax, ay, bx, by, cx, cy) * side(ax, ay, bx, by, dx, dy) <= 0 && side(cx, cy, dx, dy, ax, ay) * side(cx, cy, dx, dy, bx, by) <= 0) return 0;
+    return Math.min(nearSeg(ax, ay, [cx, cy, dx, dy]), nearSeg(bx, by, [cx, cy, dx, dy]), nearSeg(cx, cy, [ax, ay, bx, by]), nearSeg(dx, dy, [ax, ay, bx, by]));
+  };
+  // where the flat segment (x1, y1)-(x2, y2) crosses the box: [from, to] as parts of its length, or null
   const segBox = (x1, y1, x2, y2, bx0, by0, bx1, by1) => {
     let t0 = 0, t1 = 1; const dx = x2 - x1, dy = y2 - y1;
     for (const [d, a, lo, hi] of [[dx, x1, bx0, bx1], [dy, y1, by0, by1]]) {
-      if (Math.abs(d) < 1e-9) { if (a < lo || a > hi) return false; continue; }
+      if (Math.abs(d) < 1e-9) { if (a < lo || a > hi) return null; continue; }
       let ta = (lo - a) / d, tb = (hi - a) / d; if (ta > tb) [ta, tb] = [tb, ta];
-      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return false;
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return null;
     }
-    return true;
+    return [t0, t1];
   };
   // how far the camera can back away from (x, y) in direction (ux, uy) before it would meet a wall
   function roomBehind(x, y, ux, uy, max) {
@@ -348,11 +429,12 @@
     ray.setFromCamera({ x: sx / vw * 2 - 1, y: -(sy / vh) * 2 + 1 }, camera);
     if (pick && built) {
       const hits = ray.intersectObjects([built.fx, built.items, ...actors.values()], true);
-      for (const h of hits) { const pl = h.object.userData.plan; if (pl === null) continue; if (h.object.isSprite && pl) return pl; if (pl) { if (W.mode === 'decor') dragY = h.point.y; return [h.point.x, h.point.z]; } }
+      for (const h of hits) { const pl = h.object.userData.plan; if (pl === null || gone(h.object)) continue; if (h.object.isSprite && pl) return pl; if (pl) { if (W.mode === 'decor') dragY = h.point.y; return [h.point.x, h.point.z]; } }
     }
     plane.constant = -(dragY || 0);
     return ray.ray.intersectPlane(plane, tmp) ? [tmp.x, tmp.z] : [W.player.x, W.player.y];
   };
+  const gone = o => { for (; o; o = o.parent) if (o.userData.fade != null) return o.userData.fade < 0.5; return false; };
   V.release = () => { dragY = null; };
   V.toScreen = (x, y, up = 0) => { tmp.set(x, up, y).project(camera); const behind = tmp.z > 1; return [(behind ? -tmp.x : tmp.x) * (behind ? 4 : 1) * vw / 2 + vw / 2, -(behind ? -tmp.y - 2 : tmp.y) * vh / 2 + vh / 2]; };
   // arrow keys push away from the camera, whichever way it is turned
@@ -389,5 +471,6 @@
     renderer.render(scene, camera);
     if (W.dark && W.mode !== 'decor') { const [sx, sy] = V.toScreen(W.player.x, W.player.y, 2.5); dark.classList.remove('hidden'); dark.style.background = `radial-gradient(circle at ${sx}px ${sy}px, rgba(12,8,45,0) 110px, rgba(12,8,45,.9) 340px)`; } else dark.classList.add('hidden');
   };
+  V._dbg = () => ({ renderer, scene, camera, built, actors }); // for tools/stability-check.js
   V.dispose = () => { if (renderer) { renderer.dispose(); renderer = null; } built = null; actors.clear(); };
 })();
